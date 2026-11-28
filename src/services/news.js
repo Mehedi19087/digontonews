@@ -58,6 +58,7 @@ function articleFromApi(article) {
     meta: `${categoryName} | ${date}`,
     body: content.split(/\n+/).map(part => part.trim()).filter(Boolean),
     videoUrl: article.video_url || '',
+    isBreaking: Boolean(article.is_breaking),
   };
 }
 
