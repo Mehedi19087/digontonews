@@ -37,7 +37,7 @@ Open `/admin/login` to sign in. The console includes articles, drafts, review, c
 The adapter in `src/services/news.js` calls the shared Django API. It defaults to:
 
 ```env
-VITE_API_BASE_URL=https://newspaper-web-production.up.railway.app
+VITE_API_BASE_URL=https://newspaper.167.86.79.144.sslip.io
 VITE_TENANT_SLUG=digontonews
 ```
 

@@ -1,5 +1,5 @@
 const env = import.meta.env || {};
-export const API_BASE = (env.VITE_API_BASE_URL?.trim() || 'https://newspaper-web-production.up.railway.app').replace(/\/+$/, '');
+export const API_BASE = (env.VITE_API_BASE_URL?.trim() || 'https://newspaper.167.86.79.144.sslip.io').replace(/\/+$/, '');
 export const TENANT_SLUG = env.VITE_TENANT_SLUG?.trim() || 'digontonews';
 
 async function request(path, signal) {

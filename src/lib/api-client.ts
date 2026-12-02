@@ -4,7 +4,7 @@
 
 export const API_BASE = (
   (import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() ||
-  "https://newspaper-web-production.up.railway.app"
+  "https://newspaper.167.86.79.144.sslip.io"
 ).replace(/\/+$/, "");
 
 export const TENANT_SLUG = (

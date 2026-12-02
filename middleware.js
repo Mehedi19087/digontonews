@@ -13,7 +13,7 @@ const CRAWLER_USER_AGENTS = [
   'bingbot',
 ];
 
-const API_BASE = 'https://newspaper-web-production.up.railway.app';
+const API_BASE = 'https://newspaper.167.86.79.144.sslip.io';
 const TENANT_SLUG = 'digontonews';
 const SITE_NAME = 'দিগন্ত নিউজ';
 const DEFAULT_IMAGE = 'https://digontonews.com/assets/diganta-logo-transparent.png';
