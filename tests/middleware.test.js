@@ -77,3 +77,24 @@ test('middleware returns rich HTML for crawler on article route', async () => {
   assert.ok(text.includes('property="og:image:height" content="650"'));
   assert.ok(text.includes('name="twitter:card" content="summary_large_image"'));
 });
+
+test('middleware handles /news/:slug crawler requests and prefers excerpt', async () => {
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      title: 'শিরোনাম',
+      excerpt: 'সংক্ষিপ্ত excerpt বিবরণ',
+      ai_summary: 'পুরনো সারসংক্ষেপ',
+      featured_image_url: 'https://res.cloudinary.com/demo/image/upload/feni.jpg',
+    }),
+  });
+
+  const req = new Request('https://digontonews.com/news/test-news-slug', {
+    headers: { 'user-agent': 'facebookexternalhit/1.1' },
+  });
+  const res = await middleware(req);
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.ok(text.includes('property="og:description" content="সংক্ষিপ্ত excerpt বিবরণ"'));
+  assert.ok(text.includes('href="https://digontonews.com/news/test-news-slug"'));
+});

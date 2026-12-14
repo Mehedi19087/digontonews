@@ -51,7 +51,15 @@ export class ApiError extends Error {
   }
 }
 
-type ApiOptions = RequestInit & { auth?: boolean; isForm?: boolean };
+type ApiOptions = RequestInit & { auth?: boolean; isForm?: boolean; proxy?: boolean };
+
+function isBrowserProxyAvailable() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.location !== "undefined" &&
+    /^https?:$/.test(window.location.protocol || "")
+  );
+}
 
 let tokenRefreshPromise: Promise<string> | null = null;
 
@@ -77,15 +85,16 @@ async function refreshAccessToken(refreshToken: string): Promise<string> {
 }
 
 export async function apiFetch<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
-  const { auth = false, isForm = false, headers, ...rest } = opts;
+  const { auth = false, isForm = false, proxy = false, headers, ...rest } = opts;
+  const useProxy = proxy && !auth && isBrowserProxyAvailable() && path.startsWith("/api/news/");
   const h: Record<string, string> = { ...(headers as Record<string, string>) };
-  h["X-Tenant-Slug"] = TENANT_SLUG;
+  if (!useProxy) h["X-Tenant-Slug"] = TENANT_SLUG;
   if (!isForm) h["Content-Type"] = "application/json";
   if (auth) {
     const t = getAccessToken();
     if (t) h["Authorization"] = `Bearer ${t}`;
   }
-  const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
+  const url = path.startsWith("http") ? path : useProxy ? path : `${API_BASE}${path}`;
   const res = await fetch(url, { ...rest, headers: h });
   const text = await res.text();
   const data = text ? safeJson(text) : null;
@@ -168,6 +177,10 @@ export type User = {
   email: string;
   first_name?: string;
   last_name?: string;
+  name?: string;
+  phone?: string;
+  address?: string;
+  press_id_number?: string;
   role: Role;
   area?: string | null;
   is_active?: boolean;
@@ -175,6 +188,25 @@ export type User = {
   created_at?: string;
 };
 export type AuthResponse = { access: string; refresh: string; user: User };
+
+export type EditorialMember = {
+  id: number;
+  role: string;
+  name: string;
+  title?: string;
+  extra?: string;
+  org?: string;
+  serial?: number;
+  featured?: boolean;
+};
+
+export type DeskChatMessage = {
+  id: number | string;
+  sender_name?: string;
+  message: string;
+  created_at: string;
+  localOnly?: boolean;
+};
 
 export function isEditorRole(role?: string): boolean {
   if (!role) return false;
@@ -192,6 +224,7 @@ export type Category = {
   id: number;
   name: string;
   slug: string;
+  serial?: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -203,6 +236,7 @@ export type ApiArticle = {
   title: string;
   slug: string;
   content?: string;
+  excerpt?: string;
   category: Category;
   author: User;
   author_label?: ArticleAuthorLabel | string;
@@ -216,10 +250,13 @@ export type ApiArticle = {
   audio_file_url?: string | null;
   audio_status?: "PENDING" | "RUNNING" | "READY" | "FAILED";
   audio_is_delayed?: boolean;
+  video_url?: string | null;
   share_card_url?: string | null;
   facebook_posted?: boolean;
   facebook_post_url?: string | null;
   is_breaking: boolean;
+  views?: number;
+  view_count?: number;
   published_at?: string | null;
   created_at: string;
   updated_at: string;
@@ -407,6 +444,7 @@ export const articlesApi = {
     apiFetch(`/api/news/articles/${encodeURIComponent(slug)}/view/`, {
       method: "POST",
       body: JSON.stringify({ referrer_url }),
+      proxy: true,
     }).catch(() => null),
   editorList: (status?: ArticleStatus) =>
     apiFetch<ApiArticle[]>(`/api/news/editor/articles/${status ? `?status=${status}` : ""}`, {
@@ -450,8 +488,8 @@ export type RssImportJob = {
 export const adsApi = {
   adminList: (slot?: AdSlot) =>
     apiFetch<Ad[]>(`/api/news/ads/${slot ? `?slot=${slot}` : ""}`, { auth: true }),
-  list: (slot?: AdSlot) => apiFetch<Ad[]>(`/api/news/ads/${slot ? `?slot=${slot}` : ""}`),
-  get: (id: number) => apiFetch<Ad>(`/api/news/ads/${id}/`),
+  list: (slot?: AdSlot) => apiFetch<Ad[]>(`/api/news/ads/${slot ? `?slot=${slot}` : ""}`, { proxy: true }),
+  get: (id: number) => apiFetch<Ad>(`/api/news/ads/${id}/`, { proxy: true }),
   create: (data: Partial<Ad>) =>
     apiFetch<Ad>("/api/news/ads/", {
       method: "POST",
@@ -480,10 +518,11 @@ export const adsApi = {
     }),
   remove: (id: number) => apiFetch<null>(`/api/news/ads/${id}/`, { method: "DELETE", auth: true }),
   impression: (id: number) =>
-    apiFetch(`/api/news/ads/${id}/impression/`, { method: "POST" }).catch(() => null),
+    apiFetch(`/api/news/ads/${id}/impression/`, { method: "POST", proxy: true }).catch(() => null),
   click: (id: number) =>
     apiFetch<{ id: number; clicks: number; target_url: string }>(`/api/news/ads/${id}/click/`, {
       method: "POST",
+      proxy: true,
     }).catch(() => null),
 };
 
@@ -610,3 +649,54 @@ export const facebookApi = {
       auth: true,
     }),
 };
+
+// ---------- Editorial Board ----------
+export const editorialBoardApi = {
+  list: () => apiFetch<EditorialMember[]>("/api/news/editorial-board/", { proxy: true }),
+  create: (data: Omit<EditorialMember, "id">) =>
+    apiFetch<EditorialMember>("/api/news/editorial-board/", {
+      method: "POST",
+      body: JSON.stringify(data),
+      auth: true,
+    }),
+  update: (id: number, data: Partial<Omit<EditorialMember, "id">>) =>
+    apiFetch<EditorialMember>(`/api/news/editorial-board/${id}/`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+      auth: true,
+    }),
+  remove: (id: number) =>
+    apiFetch<null>(`/api/news/editorial-board/${id}/`, {
+      method: "DELETE",
+      auth: true,
+    }),
+};
+
+// ---------- Profile & Security ----------
+export const profileApi = {
+  get: () => apiFetch<User>("/api/accounts/me/", { auth: true }),
+  update: (data: Partial<User>) =>
+    apiFetch<User>("/api/accounts/me/", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+      auth: true,
+    }),
+  changePassword: (current_password: string, new_password: string) =>
+    apiFetch<{ detail?: string }>("/api/accounts/change-password/", {
+      method: "POST",
+      body: JSON.stringify({ current_password, new_password }),
+      auth: true,
+    }),
+};
+
+// ---------- Desk Chat ----------
+export const deskChatApi = {
+  list: () => apiFetch<DeskChatMessage[] | { results?: DeskChatMessage[] }>("/api/news/desk-chat/", { auth: true }),
+  send: (message: string) =>
+    apiFetch<DeskChatMessage>("/api/news/desk-chat/", {
+      method: "POST",
+      body: JSON.stringify({ message }),
+      auth: true,
+    }),
+};
+

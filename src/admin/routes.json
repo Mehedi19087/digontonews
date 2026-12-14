@@ -1,5 +1,10 @@
 [
   {
+    "filename": "admin.dashboard.tsx",
+    "path": "/admin/dashboard",
+    "title": "ড্যাশবোর্ড — Diganta News Admin"
+  },
+  {
     "filename": "admin.ads.tsx",
     "path": "/admin/ads",
     "title": "বিজ্ঞাপন — Diganta News Admin"
@@ -55,6 +60,11 @@
     "title": "ক্যাটাগরি — Diganta News Admin"
   },
   {
+    "filename": "admin.editorial-board.tsx",
+    "path": "/admin/editorial-board",
+    "title": "সম্পাদনা পরিষদ — Diganta News Admin"
+  },
+  {
     "filename": "admin.facebook.tsx",
     "path": "/admin/facebook",
     "title": "ফেসবুক পেজ ইন্টিগ্রেশন — Diganta News Admin"
@@ -78,5 +88,25 @@
     "filename": "admin.verify-otp.tsx",
     "path": "/admin/verify-otp",
     "title": "OTP যাচাই — Diganta News Admin"
+  },
+  {
+    "filename": "admin.press-card.tsx",
+    "path": "/admin/press-card",
+    "title": "প্রতিনিধি পরিচয়পত্র — Diganta News Admin"
+  },
+  {
+    "filename": "admin.desk-chat.tsx",
+    "path": "/admin/desk-chat",
+    "title": "ডেস্ক চ্যাট — Diganta News Admin"
+  },
+  {
+    "filename": "admin.profile.tsx",
+    "path": "/admin/profile",
+    "title": "ব্যক্তিগত তথ্য — Diganta News Admin"
+  },
+  {
+    "filename": "admin.security.tsx",
+    "path": "/admin/security",
+    "title": "অ্যাকাউন্ট সিকিউরিটি — Diganta News Admin"
   }
 ]

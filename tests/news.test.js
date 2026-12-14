@@ -1,6 +1,21 @@
 import {test, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
-import {API_BASE, TENANT_SLUG, loadNewsDataset, loadArticle, publicationDate, formatAuthor} from '../src/services/news.js';
+import {
+  API_BASE,
+  TENANT_SLUG,
+  loadNewsDataset,
+  loadHomepageDataset,
+  loadCategoryArticles,
+  loadArticle,
+  publicationDate,
+  formatAuthor,
+  articleFromApi,
+} from '../src/services/news.js';
+import {
+  buildEditionPages,
+  formatCompactBanglaDate,
+  storyExcerpt,
+} from '../src/lib/epaper.js';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {globalThis.fetch = originalFetch;});
@@ -71,4 +86,63 @@ test('formats author label from role or selection without showing personal names
   assert.equal(formatAuthor({first_name: 'মেহেদী', last_name: 'হাসান'}), 'নিজস্ব প্রতিবেদক');
   assert.equal(formatAuthor(null), 'নিজস্ব প্রতিবেদক');
   assert.equal(formatAuthor({}), 'নিজস্ব প্রতিবেদক');
+});
+
+test('loadHomepageDataset flattens sections, deduplicates slugs, and reads excerpt', async () => {
+  globalThis.fetch = async (url) => {
+    if (url.includes('/categories/')) {
+      return {ok: true, json: async () => [category]};
+    }
+    assert.ok(url.endsWith('/api/news/articles/?homepage=1'));
+    return {
+      ok: true,
+      json: async () => ({
+        latest: [
+          {...article, excerpt: 'সংক্ষিপ্ত সংবাদ অংশ'},
+          {...article, id: 99, slug: 'draft-story', status: 'DRAFT'},
+        ],
+        opinion: [{...article}],
+        sections: {sports: [{...article, id: 43, slug: 'sports-two', title: 'দ্বিতীয় খবর'}]},
+      }),
+    };
+  };
+  const data = await loadHomepageDataset();
+  assert.deepEqual(data.homeIds.sort(), ['sports-two', 'বাংলা-সংবাদ']);
+  assert.equal(data.articles['বাংলা-সংবাদ'].summary, 'সংক্ষিপ্ত সংবাদ অংশ');
+});
+
+test('articleFromApi sanitizes HTML, blocks XSS, and converts YouTube embeds', () => {
+  const mapped = articleFromApi({
+    ...article,
+    content: '<p onclick="evil()"><strong>সত্য সংবাদ</strong></p><script>alert(1)</script>',
+    video_url: 'https://youtu.be/dQw4w9WgXcQ',
+  });
+  assert.ok(mapped.contentHtml.includes('<strong>সত্য সংবাদ</strong>'));
+  assert.ok(!mapped.contentHtml.includes('script'));
+  assert.ok(!mapped.contentHtml.includes('onclick'));
+  assert.equal(mapped.videoUrl, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+});
+
+test('loadCategoryArticles passes district query parameter to backend', async () => {
+  globalThis.fetch = async (url) => {
+    assert.ok(url.includes('/api/news/articles/?category=country&district=bhaluka'));
+    return {ok: true, json: async () => [article]};
+  };
+  const list = await loadCategoryArticles('country', 'bhaluka');
+  assert.equal(list.length, 1);
+});
+
+test('epaper helpers paginate pages and format Bangla dates', () => {
+  assert.equal(formatCompactBanglaDate('2026-12-14'), '১৪-১২-২০২৬');
+  const stories = Array.from({length: 12}, (_, i) => ({
+    id: `s-${i}`,
+    title: `শিরোনাম ${i}`,
+    subtitle: `সারাংশ ${i}`,
+    categoryLabel: 'সারাদেশ',
+  }));
+  const pages = buildEditionPages(stories);
+  assert.equal(pages.length, 2);
+  assert.equal(pages[0].stories.length, 9);
+  assert.equal(pages[1].stories.length, 3);
+  assert.equal(storyExcerpt(stories[0], 20), 'সারাংশ 0');
 });

@@ -68,7 +68,7 @@ export function buildArticleHtml({ title, description, image, canonicalUrl }) {
 
 export default async function middleware(request) {
   const url = new URL(request.url);
-  const match = url.pathname.match(/^\/article\/([^/]+)/);
+  const match = url.pathname.match(/^\/(article|news)\/([^/]+)/);
   if (!match) return;
 
   const userAgent = request.headers.get('user-agent') || '';
@@ -76,7 +76,8 @@ export default async function middleware(request) {
     return;
   }
 
-  const rawSlug = match[1];
+  const routeSegment = match[1];
+  const rawSlug = match[2];
   let slug = rawSlug;
   try {
     slug = decodeURIComponent(rawSlug);
@@ -101,7 +102,7 @@ export default async function middleware(request) {
 
     const data = await response.json();
     const title = data.title || SITE_NAME;
-    let description = data.ai_summary || '';
+    let description = data.excerpt || data.ai_summary || '';
     if (!description && data.content) {
       description = String(data.content)
         .replace(/<[^>]+>/g, ' ')
@@ -112,7 +113,7 @@ export default async function middleware(request) {
     if (!description) description = title;
 
     const image = data.featured_image_url || DEFAULT_IMAGE;
-    const canonicalUrl = `https://digontonews.com/article/${encodeURIComponent(slug)}`;
+    const canonicalUrl = `https://digontonews.com/${routeSegment}/${encodeURIComponent(slug)}`;
     const html = buildArticleHtml({ title, description, image, canonicalUrl });
 
     return new Response(html, {
@@ -128,5 +129,5 @@ export default async function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/article/:slug*'],
+  matcher: ['/article/:slug*', '/news/:slug*'],
 };

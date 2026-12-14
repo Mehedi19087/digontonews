@@ -1,6 +1,6 @@
 import {test,afterEach} from 'node:test';
 import assert from 'node:assert/strict';
-import {apiFetch,setTokens,clearTokens,authApi,categoriesApi,articlesApi,usersApi,adsApi,analyticsApi,facebookApi} from '../src/lib/api-client.ts';
+import {apiFetch,setTokens,clearTokens,authApi,categoriesApi,articlesApi,usersApi,adsApi,analyticsApi,facebookApi,editorialBoardApi} from '../src/lib/api-client.ts';
 
 const originalFetch=globalThis.fetch;
 const values=new Map();
@@ -82,4 +82,16 @@ test('pending requests and approval use authenticated portal routes',async()=>{
  assert.deepEqual(calls.map(call=>new URL(call.url).pathname),['/api/accounts/users/pending/','/api/accounts/users/9/approve/']);
  assert.equal(calls[1].opts.method,'POST');
  for(const {opts} of calls){assert.equal(opts.headers.Authorization,'Bearer owner-access');assert.equal(opts.headers['X-Tenant-Slug'],'digontonews');}
+});
+
+test('editorialBoardApi calls editorial-board list and authenticated create',async()=>{
+ setTokens('editor-access');
+ const calls=[];
+ globalThis.fetch=async(url,opts)=>{calls.push({url,opts});return response(200,[]);};
+ await editorialBoardApi.list();
+ await editorialBoardApi.create({role:'সম্পাদক',name:'রহিম',serial:1,featured:true});
+ assert.equal(new URL(calls[0].url).pathname,'/api/news/editorial-board/');
+ assert.equal(calls[0].opts.headers['X-Tenant-Slug'],'digontonews');
+ assert.equal(calls[1].opts.method,'POST');
+ assert.equal(calls[1].opts.headers.Authorization,'Bearer editor-access');
 });

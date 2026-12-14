@@ -1,9 +1,12 @@
 import { useNavigate } from "@/admin/navigation";
-
 import { useEffect, useState, type FormEvent } from "react";
 import { AdminLayout, PageHeader } from "@/components/admin/AdminLayout";
-import { isEditorRole, isOwnerRole, articlesApi, categoriesApi, type Category } from "@/lib/api-client";
+import { isEditorRole, articlesApi, categoriesApi, type Category } from "@/lib/api-client";
 import { useAdminAuth } from "@/lib/admin-auth";
+import RichTextEditor from "@/components/admin/RichTextEditor";
+import FeaturedImagePicker, { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_SIZE } from "@/components/admin/FeaturedImagePicker";
+import UploadImagePreview from "@/components/admin/UploadImagePreview";
+import { plainParagraphs } from "@/lib/safe-html";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,17 +19,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Send, CheckCircle2, Save, ImagePlus, X } from "lucide-react";
+import { Send, CheckCircle2, Save, X } from "lucide-react";
 import { districts } from "@/lib/districts";
 
-const MAX_IMAGE_SIZE = 8 * 1024 * 1024;
-const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-
 export default () => (
-    <AdminLayout>
-      <NewArticlePage />
-    </AdminLayout>
-  );
+  <AdminLayout>
+    <NewArticlePage />
+  </AdminLayout>
+);
 
 function NewArticlePage() {
   const navigate = useNavigate();
@@ -41,12 +41,13 @@ function NewArticlePage() {
   const [categoryId, setCategoryId] = useState<string>("");
   const [districtSlug, setDistrictSlug] = useState<string>("none");
   const [authorLabel, setAuthorLabel] = useState<string>("REPORTER");
+  const [aiSummary, setAiSummary] = useState("");
+  const [audioFileUrl, setAudioFileUrl] = useState("");
   const [isBreaking, setIsBreaking] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
 
   const isEditor = isEditorRole(user?.role);
-  const isAdmin = isOwnerRole(user?.role);
 
   useEffect(() => {
     categoriesApi
@@ -86,13 +87,15 @@ function NewArticlePage() {
     setImagePreview("");
   };
 
+  const plainContentText = plainParagraphs(content).join(" ");
+
   const handleCreate = async (e: FormEvent, mode: "DRAFT" | "SUBMIT" | "PUBLISH") => {
     e.preventDefault();
-    if (!title.trim() || !content.trim() || !categoryId) {
+    if (!title.trim() || !plainContentText || !categoryId) {
       setError("সবগুলো আবশ্যক ঘর পূরণ করুন");
       return;
     }
-    if (content.trim().length < 50) {
+    if (plainContentText.length < 50) {
       setError("সংবাদের মূল লেখা অন্তত ৫০ অক্ষরের হতে হবে");
       return;
     }
@@ -112,6 +115,8 @@ function NewArticlePage() {
       if (authorLabel) {
         form.append("author_label", authorLabel);
       }
+      if (aiSummary.trim()) form.append("ai_summary", aiSummary.trim());
+      if (audioFileUrl.trim()) form.append("audio_file_url", audioFileUrl.trim());
       form.append("is_breaking", String(isBreaking));
       if (imageFile) form.append("image", imageFile);
 
@@ -157,7 +162,7 @@ function NewArticlePage() {
       <form
         className="bg-white rounded-lg border p-6 max-w-3xl space-y-5"
         onSubmit={(e) => {
-          const submitter = e.nativeEvent.submitter as HTMLButtonElement | null;
+          const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
           const mode = submitter?.dataset.mode;
           void handleCreate(e, mode === "SUBMIT" || mode === "PUBLISH" ? mode : "DRAFT");
         }}
@@ -173,46 +178,45 @@ function NewArticlePage() {
           />
         </div>
 
-        <div className="space-y-2">
-          <Label>ক্যাটাগরি *</Label>
-          <Select
-            value={categoryId}
-            onValueChange={setCategoryId}
-            disabled={loading || cats.length === 0}
-          >
-            <SelectTrigger aria-busy={loading}>
-              <SelectValue
-                placeholder={loading ? "ক্যাটাগরি লোড হচ্ছে…" : "ক্যাটাগরি নির্বাচন করুন"}
-              />
-            </SelectTrigger>
-            <SelectContent>
-              {cats.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label>ক্যাটাগরি *</Label>
+            <Select
+              value={categoryId}
+              onValueChange={setCategoryId}
+              disabled={loading || cats.length === 0}
+            >
+              <SelectTrigger aria-busy={loading}>
+                <SelectValue
+                  placeholder={loading ? "ক্যাটাগরি লোড হচ্ছে…" : "ক্যাটাগরি নির্বাচন করুন"}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {cats.map((c) => (
+                  <SelectItem key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-        <div className="space-y-2">
-          <Label>লোকেশন / জেলা (ঐচ্ছিক)</Label>
-          <Select
-            value={districtSlug}
-            onValueChange={setDistrictSlug}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="জেলা নির্বাচন করুন (ঐচ্ছিক)" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">সারাদেশ / কোনো নির্দিষ্ট জেলা নেই</SelectItem>
-              {districts.map((d) => (
-                <SelectItem key={d.slug} value={d.slug}>
-                  {d.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="space-y-2">
+            <Label>লোকেশন / জেলা (ঐচ্ছিক)</Label>
+            <Select value={districtSlug} onValueChange={setDistrictSlug}>
+              <SelectTrigger>
+                <SelectValue placeholder="জেলা নির্বাচন করুন (ঐচ্ছিক)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">সারাদেশ / কোনো নির্দিষ্ট জেলা নেই</SelectItem>
+                {districts.map((d) => (
+                  <SelectItem key={d.slug} value={d.slug}>
+                    {d.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -232,62 +236,63 @@ function NewArticlePage() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="featuredImage">প্রধান ছবি (Featured Image)</Label>
+          <Label>প্রধান ছবি (Featured Image)</Label>
           {imagePreview ? (
-            <div className="relative overflow-hidden rounded-lg border bg-neutral-50">
-              <img
+            <div className="relative overflow-hidden rounded-lg border bg-neutral-50 max-w-md">
+              <UploadImagePreview
+                key={imagePreview}
                 src={imagePreview}
-                alt="নির্বাচিত ছবির প্রিভিউ"
-                className="aspect-video w-full object-cover"
+                file={imageFile}
+                className="aspect-[1200/650] w-full object-cover"
               />
               <button
                 type="button"
                 onClick={clearImage}
-                className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/75 text-white shadow transition-colors hover:bg-black"
+                className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white shadow transition-colors hover:bg-black"
                 aria-label="ছবি সরান"
               >
                 <X className="h-4 w-4" />
               </button>
-              <div className="border-t bg-white px-4 py-3 text-xs text-neutral-600">
-                {imageFile?.name}
-              </div>
             </div>
           ) : (
-            <label
-              htmlFor="featuredImage"
-              className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 px-6 py-10 text-center transition-colors hover:border-neutral-500 hover:bg-neutral-100"
-            >
-              <ImagePlus className="mb-3 h-8 w-8 text-neutral-500" />
-              <span className="text-sm font-semibold text-neutral-800">ছবি নির্বাচন করুন</span>
-              <span className="mt-1 text-xs text-neutral-500">
-                JPG, PNG অথবা WebP · সর্বোচ্চ ৮ MB
-              </span>
-            </label>
+            <FeaturedImagePicker onSelect={handleImageChange} />
           )}
-          <Input
-            id="featuredImage"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
-            onChange={(event) => handleImageChange(event.target.files?.[0] ?? null)}
-          />
-          <p className="text-xs text-neutral-500">
-            এই ছবিটি হোমপেজ, ক্যাটাগরি পেজ এবং সংবাদের বিস্তারিত পাতায় দেখানো হবে।
-          </p>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="content">সংবাদের বিবরণ * (কমপক্ষে ৫০ অক্ষর)</Label>
-          <Textarea
+          <RichTextEditor
             id="content"
-            required
-            minLength={50}
-            rows={12}
-            placeholder="সংবাদের বিস্তারিত বিষয়বস্তু লিখুন..."
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onChange={setContent}
+            placeholder="সংবাদের বিস্তারিত বিষয়বস্তু লিখুন..."
           />
-          <p className="text-xs text-neutral-500 text-right">দৈর্ঘ্য: {content.length} অক্ষর</p>
+          <p className="text-xs text-neutral-500 text-right">
+            দৈর্ঘ্য: {plainContentText.length} অক্ষর
+          </p>
+        </div>
+
+        <div className="border-t pt-4 space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="ai_summary">AI সারসংক্ষেপ (ঐচ্ছিক)</Label>
+            <Textarea
+              id="ai_summary"
+              rows={3}
+              value={aiSummary}
+              onChange={(e) => setAiSummary(e.target.value)}
+              placeholder="সংবাদটির ৩-৪ লাইনের সংক্ষিপ্ত পয়েন্টসমূহ…"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="audio_url">অডিও সংবাদের লিংক (ঐচ্ছিক)</Label>
+            <Input
+              id="audio_url"
+              type="url"
+              value={audioFileUrl}
+              onChange={(e) => setAudioFileUrl(e.target.value)}
+              placeholder="https://example.com/audio.mp3"
+            />
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
